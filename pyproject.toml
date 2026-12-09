@@ -1,0 +1,28 @@
+[project]
+name = "yasmon"
+version = "0.1.0"
+description = "A terminal system monitor"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "psutil>=5.9",
+]
+
+[dependency-groups]
+binary-build = [
+    "nuitka>=2.7",
+    "patchelf>=0.19.3.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project.scripts]
+yasmon = "yasmon:cli"
+
+[tool.setuptools]
+py-modules = ["yasmon"]
+
+[tool.uv.workspace]
+members = []

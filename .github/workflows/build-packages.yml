@@ -1,0 +1,91 @@
+name: Build Linux packages
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build executable and packages
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential patchelf dpkg-dev
+
+      - name: Install project dependencies
+        run: uv sync --locked --group binary-build
+
+      - name: Build standalone executable
+        run: |
+          uv run --locked --group binary-build python -m nuitka \
+            --onefile \
+            --static-libpython=no \
+            --onefile-tempdir-spec='{CACHE_DIR}/yasmon' \
+            --output-dir=dist/native \
+            --output-filename=yasmon \
+            yasmon.py
+
+      - name: Smoke-test executable
+        run: dist/native/yasmon --help
+
+      - name: Build Debian package
+        run: uv run --locked --group binary-build python scripts/build_packages.py --format deb
+
+      - name: Build Arch package
+        run: |
+          docker run --rm \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            archlinux:base-devel \
+            bash -euc '
+              pacman -Syu --noconfirm python
+              useradd --create-home builder
+              chown -R builder:builder /workspace/dist
+              runuser -u builder -- python3 scripts/build_packages.py --format pacman
+            '
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: yasmon-linux-packages
+          path: dist/packages/*
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Attach packages to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: yasmon-linux-packages
+          path: dist/packages
+
+      - name: Create release and upload packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/packages/* --generate-notes
