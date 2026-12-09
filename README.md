@@ -1,6 +1,7 @@
 # yasmon - Yet Another System Monitor for linux
 
 ![yasmon workflow](https://github.com/danissomo/yasmon/actions/workflows/build-packages.yml/badge.svg)
+![GitHub Release](https://img.shields.io/github/v/release/danissomo/yasmon)
 
 ![](pics/image.png)
 
@@ -59,6 +60,21 @@ Install an Arch package with:
 ```sh
 sudo pacman -U dist/packages/yasmon-*.pkg.tar.zst
 ```
+
+## GitHub Actions releases
+
+The GitHub Actions workflow builds Debian and pacman packages in separate jobs
+on pushes and pull requests. Each is published as its own workflow artifact.
+Push any Git tag to automatically create a GitHub Release with separate `.deb`
+and pacman assets. For a versioned release, use a tag matching the version in
+`pyproject.toml`, such as:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Rerunning the workflow for an existing tag replaces the package assets.
 
 ## Install the executable command
 

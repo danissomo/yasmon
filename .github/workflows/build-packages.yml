@@ -5,7 +5,7 @@ on:
     branches:
       - "**"
     tags:
-      - "v*"
+      - "**"
   pull_request:
   workflow_dispatch:
 
@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build executable and packages
+  build-executable:
+    name: Build standalone executable
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
@@ -29,7 +29,7 @@ jobs:
       - name: Install native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes build-essential patchelf dpkg-dev
+          sudo apt-get install --yes build-essential patchelf
 
       - name: Install project dependencies
         run: uv sync --locked --group binary-build
@@ -47,11 +47,58 @@ jobs:
       - name: Smoke-test executable
         run: dist/native/yasmon --help
 
-      - name: Build Debian package
-        run: uv run --locked --group binary-build python scripts/build_packages.py --format deb
+      - name: Upload standalone executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: yasmon-linux-x86_64
+          path: dist/native/yasmon
+          if-no-files-found: error
+          retention-days: 30
 
-      - name: Build Arch package
+  build-deb:
+    name: Build Debian package
+    needs: build-executable
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download standalone executable
+        uses: actions/download-artifact@v4
+        with:
+          name: yasmon-linux-x86_64
+          path: dist/native
+
+      - name: Build Debian package
         run: |
+          chmod +x dist/native/yasmon
+          python3 scripts/build_packages.py --format deb
+
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v4
+        with:
+          name: yasmon-deb-amd64
+          path: dist/packages/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  build-pacman:
+    name: Build Arch Linux package
+    needs: build-executable
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download standalone executable
+        uses: actions/download-artifact@v4
+        with:
+          name: yasmon-linux-x86_64
+          path: dist/native
+
+      - name: Build Arch Linux package
+        run: |
+          chmod +x dist/native/yasmon
           docker run --rm \
             --volume "$PWD:/workspace" \
             --workdir /workspace \
@@ -63,29 +110,61 @@ jobs:
               runuser -u builder -- python3 scripts/build_packages.py --format pacman
             '
 
-      - name: Upload packages
+      - name: Upload Arch Linux package
         uses: actions/upload-artifact@v4
         with:
-          name: yasmon-linux-packages
-          path: dist/packages/*
+          name: yasmon-pacman-x86_64
+          path: dist/packages/*.pkg.tar.*
           if-no-files-found: error
           retention-days: 30
 
   release:
-    name: Attach packages to GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    name: Publish separate package assets
+    if: startsWith(github.ref, 'refs/tags/')
+    needs:
+      - build-deb
+      - build-pacman
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - name: Download packages
+      - name: Download Debian package
         uses: actions/download-artifact@v4
         with:
-          name: yasmon-linux-packages
-          path: dist/packages
+          name: yasmon-deb-amd64
+          path: dist/packages/deb
 
-      - name: Create release and upload packages
+      - name: Download Arch Linux package
+        uses: actions/download-artifact@v4
+        with:
+          name: yasmon-pacman-x86_64
+          path: dist/packages/pacman
+
+      - name: Create or update release with separate package assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/packages/* --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              dist/packages/deb/*.deb \
+              dist/packages/pacman/*.pkg.tar.* \
+              --clobber
+            if [[ "$GITHUB_REF_NAME" == "v0.1.0" ]]; then
+              gh release edit "$GITHUB_REF_NAME" \
+                --title "yasmon v0.1.0" \
+                --notes-file .github/release-notes-v0.1.0.md
+            fi
+          else
+            if [[ "$GITHUB_REF_NAME" == "v0.1.0" ]]; then
+              gh release create "$GITHUB_REF_NAME" \
+                dist/packages/deb/*.deb \
+                dist/packages/pacman/*.pkg.tar.* \
+                --title "yasmon v0.1.0" \
+                --notes-file .github/release-notes-v0.1.0.md
+            else
+              gh release create "$GITHUB_REF_NAME" \
+                dist/packages/deb/*.deb \
+                dist/packages/pacman/*.pkg.tar.* \
+                --generate-notes
+            fi
+          fi
