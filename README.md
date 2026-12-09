@@ -1,6 +1,8 @@
-# yasmon
+# yasmon - Yet Another System Monitor for linux
 
-Yet Another System Monitor for Linux terminals.
+![yasmon workflow](https://github.com/danissomo/yasmon/actions/workflows/build-packages.yml/badge.svg)
+
+![](pics/image.png)
 
 ## Build
 
@@ -57,13 +59,6 @@ Install an Arch package with:
 ```sh
 sudo pacman -U dist/packages/yasmon-*.pkg.tar.zst
 ```
-
-## GitHub Actions releases
-
-The GitHub Actions workflow builds both Linux packages on pushes and pull
-requests and makes them available as workflow artifacts. Push a version tag
-matching the version in `pyproject.toml` (for example, `v0.1.0`) to create a
-GitHub Release with the `.deb` and pacman package attached.
 
 ## Install the executable command
 
