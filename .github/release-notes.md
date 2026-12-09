@@ -1,7 +1,7 @@
-## yasmon v0.1.0
+## yasmon release
 
-The first release of **Yet Another System Monitor**: a compact Linux terminal
-monitor for CPU, memory, and GPU activity.
+**Yet Another System Monitor** is a compact Linux terminal monitor for CPU,
+memory, and GPU activity.
 
 ### Features
 
@@ -21,16 +21,16 @@ when no fan reading is available.
 
 Download the package for your Linux distribution from the assets below.
 
-Debian/Ubuntu:
+Debian/Ubuntu (after downloading the `.deb` asset):
 
 ```sh
-sudo dpkg -i ./yasmon_0.1.0_amd64.deb
+sudo dpkg -i ./yasmon_*.deb
 ```
 
-Arch Linux:
+Arch Linux (after downloading the pacman asset):
 
 ```sh
-sudo pacman -U ./yasmon-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./yasmon-*.pkg.tar.zst
 ```
 
 Then run:
@@ -39,4 +39,4 @@ Then run:
 yasmon
 ```
 
-The native packages are built for Linux x86-64.
+The attached native packages are built for Linux x86-64.

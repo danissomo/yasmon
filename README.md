@@ -66,8 +66,9 @@ sudo pacman -U dist/packages/yasmon-*.pkg.tar.zst
 The GitHub Actions workflow builds Debian and pacman packages in separate jobs
 on pushes and pull requests. Each is published as its own workflow artifact.
 Push any Git tag to automatically create a GitHub Release with separate `.deb`
-and pacman assets. For a versioned release, use a tag matching the version in
-`pyproject.toml`, such as:
+and pacman assets and the shared release notes from
+`.github/release-notes.md`. For a versioned release, use a tag matching the
+version in `pyproject.toml`, such as:
 
 ```sh
 git tag v0.1.0
